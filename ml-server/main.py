@@ -121,6 +121,83 @@ def classify_severity(confidence: float) -> str:
         return "low"
 
 
+@app.post("/analyze-image")
+async def analyze_image(image: UploadFile = File(...)):
+    """Analyze a single image for pothole detections."""
+    contents = await image.read()
+    np_arr = np.frombuffer(contents, np.uint8)
+    frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+
+    if frame is None:
+        raise HTTPException(status_code=400, detail="Unable to decode uploaded image")
+
+    predictions = infer_frame(frame)
+
+    all_detections = []
+    for prediction in predictions:
+        all_detections.append({
+            "confidence": float(prediction.get("confidence", 0)),
+            "x": float(prediction.get("x", 0)),
+            "y": float(prediction.get("y", 0)),
+            "width": float(prediction.get("width", 0)),
+            "height": float(prediction.get("height", 0)),
+        })
+
+    clustered = cluster_detections(all_detections, iou_threshold=0.3)
+    clustered = clustered[:MAX_DETECTIONS]
+
+    for det in clustered:
+        det["severity"] = classify_severity(det["confidence"])
+
+    preview_image: Optional[str] = None
+    if clustered:
+        preview_frame = frame.copy()
+        for det in clustered:
+            preview_frame = draw_box(preview_frame, det)
+        preview_image = encode_frame_to_base64(preview_frame)
+
+    potholes_response = []
+    for det in clustered:
+        x, y, w, h = det["x"], det["y"], det["width"], det["height"]
+        x1 = int(max(x - w / 2, 0))
+        y1 = int(max(y - h / 2, 0))
+        x2 = int(min(x + w / 2, frame.shape[1]))
+        y2 = int(min(y + h / 2, frame.shape[0]))
+
+        crop = frame[y1:y2, x1:x2].copy()
+        if crop.size > 0:
+            cv2.rectangle(crop, (0, 0), (crop.shape[1], crop.shape[0]), (0, 255, 0), 3)
+            thumbnail = encode_frame_to_base64(crop)
+        else:
+            thumbnail = encode_frame_to_base64(frame)
+
+        potholes_response.append({
+            "confidence": det["confidence"],
+            "severity": det["severity"],
+            "x": det["x"],
+            "y": det["y"],
+            "width": det["width"],
+            "height": det["height"],
+            "preview_image": thumbnail,
+        })
+
+    overall_severity = "none"
+    if clustered:
+        severities = [det["severity"] for det in clustered]
+        if "high" in severities:
+            overall_severity = "high"
+        elif "medium" in severities:
+            overall_severity = "medium"
+        else:
+            overall_severity = "low"
+
+    return {
+        "potholes": potholes_response,
+        "preview_image": preview_image,
+        "severity": overall_severity,
+    }
+
+
 @app.post("/analyze-video")
 async def analyze_video(video: UploadFile = File(...)):
     """Analyze video for pothole detections."""
