@@ -15,8 +15,8 @@ import { contractorAssignmentApi } from '../services/contractorAssignmentApi';
 import { useAuth } from '../context/AuthContext';
 import { authApi } from '../services/authApi';
 
-// Default center: Bangalore, India
-const DEFAULT_CENTER: [number, number] = [12.9716, 77.5946];
+// Default center: Bhubaneswar, India
+const DEFAULT_CENTER: [number, number] = [20.2961, 85.8245];
 
 type SelectionNavState = {
   selectionMode?: boolean;
@@ -176,10 +176,7 @@ const MapView = () => {
   const validPotholes = potholes.filter(isValidPotholeForMap);
 
   // Calculate center - use first valid pothole or default
-  const center: [number, number] =
-    validPotholes.length > 0
-      ? [validPotholes[0].latitude!, validPotholes[0].longitude!]
-      : DEFAULT_CENTER;
+const center: [number, number] = DEFAULT_CENTER;
 
   // OSM tile layer with fallback
   const osmTileLayer = (

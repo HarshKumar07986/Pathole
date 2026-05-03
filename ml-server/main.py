@@ -3,11 +3,14 @@ import os
 import tempfile
 from typing import List, Optional
 from dotenv import load_dotenv
-load_dotenv()   # this loads .env automatically
 
+from dotenv import load_dotenv, find_dotenv
+os.environ["ROBOFLOW_API_KEY"] = "Uhm6I7TxjNoiUZgNbw2E"
+os.environ["ROBOFLOW_MODEL_ID"] = "cpecog1-potholes-uwzi8/2"
+os.environ["ROBOFLOW_API_URL"] = "https://detect.roboflow.com"
 import cv2
 import numpy as np
-from fastapi import FastAPI # restart trigger, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from inference_sdk import InferenceHTTPClient
 
